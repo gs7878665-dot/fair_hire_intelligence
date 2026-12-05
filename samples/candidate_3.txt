@@ -1,0 +1,5 @@
+Priya Patel
+priya.patel@example.com | +1 555-345-6789
+Skills: HTML, CSS, JavaScript.
+Experience: 1 year internship in manual QA testing.
+

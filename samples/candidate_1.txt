@@ -1,0 +1,5 @@
+John Doe
+john.doe@example.com | +1 555-123-4567
+Skills: React.js, TypeScript, Node.js, Express.js, PostgreSQL, Python, Docker, Kubernetes, RESTful APIs.
+Experience: 5 years building financial analytics platforms and ML inference endpoints.
+

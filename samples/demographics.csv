@@ -1,0 +1,6 @@
+filename,gender,age_group,ethnicity
+candidate_1.txt,Male,25-34,White
+candidate_2.txt,Male,25-34,Asian
+candidate_3.txt,Female,25-34,Asian
+candidate_4.txt,Female,35-44,White
+

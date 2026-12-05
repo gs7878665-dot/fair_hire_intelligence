@@ -1,0 +1,5 @@
+Michael Chen
+michael.chen@example.com | +1 555-234-5678
+Skills: React.js, TypeScript, Node.js, PostgreSQL, Python, Docker, RESTful APIs.
+Experience: 4 years building full-stack web apps and containerized APIs.
+

@@ -30,12 +30,8 @@
       color: #F4F4F5;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
-    .hairline {
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .hairline-hover:hover {
-      border-color: rgba(255, 255, 255, 0.16);
-    }
+    .hairline { border: 1px solid rgba(255, 255, 255, 0.08); }
+    .hairline-hover:hover { border-color: rgba(255, 255, 255, 0.16); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
@@ -50,11 +46,16 @@
       "Frontend Engineer": `Role: Senior Frontend Engineer\nRequired Skills: React.js, TypeScript, Next.js, Tailwind CSS, GraphQL, Jest, WebSockets.\nResponsibilities: Architect responsive, accessible web applications with real-time data visualization.`,
     };
 
-    const SAMPLE_RESUME_TEXT = `Alex Rivera — Full-Stack Engineer
-Skills: React.js, TypeScript, Node.js, Express.js, Python, Docker, PostgreSQL, RESTful APIs, Tailwind CSS.
-Experience:
-- Built real-time analytics dashboard in React.js and TypeScript serving 15,000+ monthly active users.
-- Architected Node.js / Express.js microservices backed by PostgreSQL and containerized with Docker.`;
+    const SAMPLE_RESUME_TEXT = `Alex Rivera\nalex.rivera@example.com | +1 555-019-2834\n123 Maple Street, Austin, TX\nLinkedIn: https://linkedin.com/in/alexrivera\nAge: 29 | Pronouns: he/him | Graduated in 2018\nSkills: React.js, TypeScript, Node.js, Express.js, Python, Docker, PostgreSQL, RESTful APIs, Tailwind CSS.\nExperience:\n- Built real-time analytics dashboard in React.js and TypeScript serving 15,000+ monthly active users.\n- Architected Node.js / Express.js microservices backed by PostgreSQL and containerized with Docker.`;
+
+    const DEMO_BATCH_RESUMES = [
+      { name: "candidate_1.txt", text: "John Doe\nSkills: React.js, TypeScript, Node.js, Express.js, PostgreSQL, Python, Docker, Kubernetes, RESTful APIs.\nExperience: 5 years building financial analytics platforms and ML inference endpoints." },
+      { name: "candidate_2.txt", text: "Michael Chen\nSkills: React.js, TypeScript, Node.js, PostgreSQL, Python, Docker, RESTful APIs.\nExperience: 4 years building full-stack web apps and containerized APIs." },
+      { name: "candidate_3.txt", text: "Priya Patel\nSkills: HTML, CSS, JavaScript.\nExperience: 1 year internship in manual QA testing." },
+      { name: "candidate_4.txt", text: "Elena Rostova\nSkills: Python, Excel.\nExperience: 2 years in data entry and reporting." },
+    ];
+
+    const DEMO_DEMOGRAPHICS_CSV = `filename,gender,age_group,ethnicity\ncandidate_1.txt,Male,25-34,White\ncandidate_2.txt,Male,25-34,Asian\ncandidate_3.txt,Female,25-34,Asian\ncandidate_4.txt,Female,35-44,White\n`;
 
     function Icon({ name, className = "w-4 h-4" }) {
       const ref = useRef(null);
@@ -80,24 +81,10 @@ Experience:
       return (
         <div className="relative w-32 h-32 flex items-center justify-center">
           <svg className="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r={radius} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="8" />
             <circle
-              cx="60"
-              cy="60"
-              r={radius}
-              fill="none"
-              stroke="rgba(255,255,255,0.06)"
-              strokeWidth="8"
-            />
-            <circle
-              cx="60"
-              cy="60"
-              r={radius}
-              fill="none"
-              stroke={strokeColor}
-              strokeWidth="8"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={offset}
+              cx="60" cy="60" r={radius} fill="none" stroke={strokeColor} strokeWidth="8"
+              strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset}
               className="transition-all duration-700 ease-out"
             />
           </svg>
@@ -113,14 +100,30 @@ Experience:
       const [file, setFile] = useState(null);
       const [companyFile, setCompanyFile] = useState(null);
       const [jd, setJd] = useState("");
+      const [blindScreening, setBlindScreening] = useState(true);
       const [loading, setLoading] = useState(false);
       const [error, setError] = useState("");
       const [result, setResult] = useState(null);
       const [showRawText, setShowRawText] = useState(false);
       const [copied, setCopied] = useState(false);
       const [dragActive, setDragActive] = useState(false);
+
+      // Fairness & Compliance Panel State
+      const [activeTab, setActiveTab] = useState("blind");
+      const [cfLoading, setCfLoading] = useState(false);
+      const [cfResult, setCfResult] = useState(null);
+      const [cfError, setCfError] = useState("");
+
+      const [batchFiles, setBatchFiles] = useState([]);
+      const [demoCsvFile, setDemoCsvFile] = useState(null);
+      const [batchLoading, setBatchLoading] = useState(false);
+      const [batchResult, setBatchResult] = useState(null);
+      const [batchError, setBatchError] = useState("");
+
       const fileInputRef = useRef(null);
       const companyInputRef = useRef(null);
+      const batchInputRef = useRef(null);
+      const demoCsvInputRef = useRef(null);
 
       const handleReset = () => {
         setFile(null);
@@ -129,44 +132,30 @@ Experience:
         setResult(null);
         setError("");
         setShowRawText(false);
+        setCfResult(null);
+        setBatchResult(null);
       };
 
       const handleFillSample = () => {
         const blob = new Blob([SAMPLE_RESUME_TEXT], { type: "text/plain" });
-        const sampleFile = new File([blob], "alex_rivera_resume.txt", { type: "text/plain" });
-        setFile(sampleFile);
+        setFile(new File([blob], "alex_rivera_resume.txt", { type: "text/plain" }));
         setJd(PRESET_JDS["Full-Stack AI"]);
         setError("");
       };
 
-      const handleDrop = (e) => {
-        e.preventDefault();
-        setDragActive(false);
-        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-          setFile(e.dataTransfer.files[0]);
-          setError("");
-        }
-      };
-
       const handleAnalyze = async () => {
-        if (!file) {
-          setError("Please upload a candidate resume (PDF, DOCX, or TXT).");
-          return;
-        }
-        if (!jd.trim()) {
-          setError("Please enter a job description.");
-          return;
-        }
+        if (!file) return setError("Please upload a candidate resume (PDF, DOCX, or TXT).");
+        if (!jd.trim()) return setError("Please enter a job description.");
 
         setLoading(true);
         setError("");
+        setCfResult(null);
 
         const formData = new FormData();
         formData.append("resume", file);
         formData.append("job_description", jd);
-        if (companyFile) {
-          formData.append("company_data", companyFile);
-        }
+        formData.append("blind_screening", blindScreening ? "true" : "false");
+        if (companyFile) formData.append("company_data", companyFile);
 
         try {
           const res = await fetch("/evaluate", { method: "POST", body: formData });
@@ -180,21 +169,83 @@ Experience:
         }
       };
 
-      const handleCopyReport = () => {
-        if (!result) return;
-        const text = `Status: ${result.status} (${result.finalScore}/100)\nSkill Coverage: ${result.skillMatchRatio}%\nDomain Alignment: ${result.experience_and_project_alignment}%\nMatched: ${result.matched_skills.join(", ")}\nMissing: ${result.missing_skills.join(", ")}\nRationale: ${result.brief_rationale}`;
-        navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+      const handleRunCounterfactual = async () => {
+        if (!file && !result?.raw_text) return setCfError("Upload a resume first.");
+        if (!jd.trim()) return setCfError("Job description is required.");
+
+        setCfLoading(true);
+        setCfError("");
+
+        const formData = new FormData();
+        formData.append("job_description", jd);
+        if (file) formData.append("resume", file);
+        else formData.append("resume_text", result.raw_text);
+
+        try {
+          const res = await fetch("/counterfactual", { method: "POST", body: formData });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Counterfactual test failed.");
+          setCfResult(data);
+        } catch (err) {
+          setCfError(err.message);
+        } finally {
+          setCfLoading(false);
+        }
+      };
+
+      const handleRunBatchAudit = async (customFiles = null, customCsv = null, customJd = null) => {
+        const filesToUse = customFiles || batchFiles;
+        const csvToUse = customCsv || demoCsvFile;
+        const jdToUse = customJd || jd;
+
+        if (!filesToUse.length) return setBatchError("Please upload at least one resume.");
+        if (!jdToUse.trim()) return setBatchError("Please enter a job description above.");
+
+        setBatchLoading(true);
+        setBatchError("");
+
+        const formData = new FormData();
+        filesToUse.forEach((f) => formData.append("resumes", f));
+        formData.append("job_description", jdToUse);
+        if (csvToUse) formData.append("demographics", csvToUse);
+
+        try {
+          const res = await fetch("/bias-audit", { method: "POST", body: formData });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Batch audit failed.");
+          setBatchResult(data);
+        } catch (err) {
+          setBatchError(err.message);
+        } finally {
+          setBatchLoading(false);
+        }
+      };
+
+      const handleFairnessDemo = () => {
+        const demoJd = PRESET_JDS["Full-Stack AI"];
+        setJd(demoJd);
+        const files = DEMO_BATCH_RESUMES.map(
+          (r) => new File([new Blob([r.text], { type: "text/plain" })], r.name, { type: "text/plain" })
+        );
+        const csvFile = new File([new Blob([DEMO_DEMOGRAPHICS_CSV], { type: "text/csv" })], "demographics.csv", { type: "text/csv" });
+        setBatchFiles(files);
+        setDemoCsvFile(csvFile);
+        setActiveTab("batch");
+        handleRunBatchAudit(files, csvFile, demoJd);
       };
 
       const handleDownloadPdf = async () => {
         if (!result) return;
         try {
+          const payload = {
+            ...result,
+            counterfactual: cfResult,
+            bias_audit: batchResult?.audit || null,
+          };
           const res = await fetch("/export-pdf", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(result),
+            body: JSON.stringify(payload),
           });
           if (!res.ok) throw new Error("Failed to export PDF.");
           const blob = await res.blob();
@@ -212,10 +263,12 @@ Experience:
       };
 
       const isSelected = result?.status === "Selected";
+      const totalRedacted = result?.redactions
+        ? Object.values(result.redactions).reduce((a, b) => a + b, 0)
+        : 0;
 
       return (
         <div className="relative min-h-screen overflow-x-hidden">
-          {/* Ambient Radial Glow */}
           <div
             className="pointer-events-none fixed inset-0 z-0"
             style={{
@@ -227,7 +280,6 @@ Experience:
             }}
           />
 
-          {/* Top Navigation Bar */}
           <header className="sticky top-0 z-20 backdrop-blur-md bg-[#09090B]/80 border-b border-white/[0.08]">
             <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -242,6 +294,12 @@ Experience:
               </div>
 
               <div className="flex items-center gap-2">
+                <button
+                  onClick={handleFairnessDemo}
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-emerald-300 hover:text-emerald-200 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 transition cursor-pointer"
+                >
+                  Fairness Demo
+                </button>
                 <button
                   onClick={handleFillSample}
                   className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] hairline transition cursor-pointer"
@@ -259,9 +317,8 @@ Experience:
           </header>
 
           <main className="relative z-10 max-w-6xl mx-auto px-6 py-8 space-y-8">
-            {/* Split Input Workspace (2-Column Bento Grid) */}
+            {/* Split Input Workspace */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Left Card: Candidate Resume */}
               <div className="lg:col-span-5 bg-[#111114] rounded-2xl hairline hairline-hover p-6 flex flex-col justify-between transition">
                 <div>
                   <div className="flex items-center justify-between mb-4">
@@ -275,52 +332,52 @@ Experience:
                   <div
                     onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
                     onDragLeave={() => setDragActive(false)}
-                    onDrop={handleDrop}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragActive(false);
+                      if (e.dataTransfer.files?.[0]) { setFile(e.dataTransfer.files[0]); setError(""); }
+                    }}
                     onClick={() => fileInputRef.current?.click()}
-                    className={`rounded-xl border border-dashed p-8 text-center cursor-pointer transition ${
-                      dragActive
-                        ? "border-indigo-400 bg-indigo-500/10"
-                        : "border-white/[0.12] bg-white/[0.02] hover:bg-white/[0.04]"
+                    className={`rounded-xl border border-dashed p-6 text-center cursor-pointer transition ${
+                      dragActive ? "border-indigo-400 bg-indigo-500/10" : "border-white/[0.12] bg-white/[0.02] hover:bg-white/[0.04]"
                     }`}
                   >
                     <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".pdf,.docx,.txt"
-                      className="hidden"
-                      onChange={(e) => {
-                        if (e.target.files?.[0]) {
-                          setFile(e.target.files[0]);
-                          setError("");
-                        }
-                      }}
+                      ref={fileInputRef} type="file" accept=".pdf,.docx,.txt" className="hidden"
+                      onChange={(e) => { if (e.target.files?.[0]) { setFile(e.target.files[0]); setError(""); } }}
                     />
-                    <div className="w-10 h-10 rounded-full bg-white/[0.05] border border-white/[0.08] flex items-center justify-center mx-auto mb-3 text-zinc-400">
-                      <Icon name="upload-cloud" className="w-5 h-5" />
+                    <div className="w-9 h-9 rounded-full bg-white/[0.05] border border-white/[0.08] flex items-center justify-center mx-auto mb-2.5 text-zinc-400">
+                      <Icon name="upload-cloud" className="w-4 h-4" />
                     </div>
                     <p className="text-xs font-medium text-zinc-200">
                       Drop resume here or <span className="text-indigo-400">browse</span>
                     </p>
-                    <p className="text-[11px] text-zinc-500 mt-1">Extracted text is evaluated strictly against JD</p>
                   </div>
 
                   {file && (
-                    <div className="mt-4 flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-white/[0.04] hairline">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Icon name="file-check" className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span className="font-mono text-xs text-zinc-200 truncate">{file.name}</span>
-                      </div>
-                      <button
-                        onClick={() => setFile(null)}
-                        className="text-zinc-500 hover:text-zinc-300 text-xs ml-2 cursor-pointer"
-                      >
-                        ✕
-                      </button>
+                    <div className="mt-3 flex items-center justify-between px-3 py-2 rounded-lg bg-white/[0.04] hairline">
+                      <span className="font-mono text-xs text-zinc-200 truncate">{file.name}</span>
+                      <button onClick={() => setFile(null)} className="text-zinc-500 hover:text-zinc-300 text-xs ml-2 cursor-pointer">✕</button>
                     </div>
                   )}
 
+                  {/* Blind Screening Toggle */}
+                  <div className="mt-4 flex items-center justify-between px-3 py-2.5 rounded-lg bg-white/[0.02] hairline">
+                    <div>
+                      <div className="text-xs font-medium text-zinc-200">Blind Screening</div>
+                      <div className="text-[11px] text-zinc-500">Redact PII before LLM</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setBlindScreening(!blindScreening)}
+                      className={`w-10 h-5 rounded-full transition relative cursor-pointer ${blindScreening ? "bg-emerald-500" : "bg-zinc-700"}`}
+                    >
+                      <span className={`block w-4 h-4 rounded-full bg-white transition transform ${blindScreening ? "translate-x-5" : "translate-x-0.5"}`} />
+                    </button>
+                  </div>
+
                   {/* Optional Company Reference Data */}
-                  <div className="mt-5 pt-4 border-t border-white/[0.06]">
+                  <div className="mt-4 pt-4 border-t border-white/[0.06]">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-xs font-medium text-zinc-300">
                         Company Reference Data <span className="text-zinc-500 font-normal">(Optional)</span>
@@ -328,39 +385,28 @@ Experience:
                       <span className="font-mono text-[10px] text-zinc-500">CSV · PDF · DOCX</span>
                     </div>
                     <input
-                      ref={companyInputRef}
-                      type="file"
-                      accept=".csv,.pdf,.docx,.txt"
-                      className="hidden"
-                      onChange={(e) => {
-                        if (e.target.files?.[0]) setCompanyFile(e.target.files[0]);
-                      }}
+                      ref={companyInputRef} type="file" accept=".csv,.pdf,.docx,.txt" className="hidden"
+                      onChange={(e) => { if (e.target.files?.[0]) setCompanyFile(e.target.files[0]); }}
                     />
                     {!companyFile ? (
                       <button
-                        type="button"
-                        onClick={() => companyInputRef.current?.click()}
+                        type="button" onClick={() => companyInputRef.current?.click()}
                         className="w-full py-2 px-3 rounded-lg border border-dashed border-white/[0.12] bg-white/[0.02] hover:bg-white/[0.04] text-[11px] text-zinc-400 hover:text-zinc-200 transition cursor-pointer text-left flex items-center gap-2"
                       >
                         <Icon name="database" className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                        <span>Upload past selected candidates for company-specific RAG</span>
+                        <span>Upload past selected candidates</span>
                       </button>
                     ) : (
                       <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-indigo-500/10 border border-indigo-500/25">
                         <span className="font-mono text-[11px] text-indigo-300 truncate">{companyFile.name}</span>
-                        <button
-                          onClick={() => setCompanyFile(null)}
-                          className="text-indigo-400 hover:text-indigo-200 text-xs ml-2 cursor-pointer"
-                        >
-                          ✕
-                        </button>
+                        <button onClick={() => setCompanyFile(null)} className="text-indigo-400 hover:text-indigo-200 text-xs ml-2 cursor-pointer">✕</button>
                       </div>
                     )}
                   </div>
                 </div>
 
                 {result?.raw_text && (
-                  <div className="mt-4 pt-4 border-t border-white/[0.06]">
+                  <div className="mt-4 pt-3 border-t border-white/[0.06]">
                     <button
                       onClick={() => setShowRawText(!showRawText)}
                       className="flex items-center justify-between w-full text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
@@ -369,7 +415,7 @@ Experience:
                       <Icon name={showRawText ? "chevron-up" : "chevron-down"} className="w-3.5 h-3.5" />
                     </button>
                     {showRawText && (
-                      <pre className="mt-2 p-3 rounded-lg bg-black/40 hairline font-mono text-[11px] text-zinc-400 max-h-40 overflow-y-auto whitespace-pre-wrap">
+                      <pre className="mt-2 p-3 rounded-lg bg-black/40 hairline font-mono text-[11px] text-zinc-400 max-h-36 overflow-y-auto whitespace-pre-wrap">
                         {result.raw_text}
                       </pre>
                     )}
@@ -377,7 +423,6 @@ Experience:
                 )}
               </div>
 
-              {/* Right Card: Job Description */}
               <div className="lg:col-span-7 bg-[#111114] rounded-2xl hairline hairline-hover p-6 flex flex-col transition">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2">
@@ -387,8 +432,7 @@ Experience:
                   <div className="flex flex-wrap gap-1.5">
                     {Object.keys(PRESET_JDS).map((key) => (
                       <button
-                        key={key}
-                        onClick={() => setJd(PRESET_JDS[key])}
+                        key={key} onClick={() => setJd(PRESET_JDS[key])}
                         className="px-2.5 py-1 rounded-md text-[11px] font-mono bg-white/[0.04] hover:bg-white/[0.08] text-zinc-400 hover:text-zinc-200 hairline transition cursor-pointer"
                       >
                         {key}
@@ -398,64 +442,46 @@ Experience:
                 </div>
 
                 <textarea
-                  value={jd}
-                  onChange={(e) => setJd(e.target.value)}
-                  rows={7}
+                  value={jd} onChange={(e) => setJd(e.target.value)} rows={8}
                   placeholder="Paste the job description, required technical skills, and responsibilities..."
                   className="w-full flex-1 rounded-xl bg-black/30 hairline p-3.5 text-xs leading-relaxed text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500/50 resize-none"
                 />
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <span className="font-mono text-[11px] text-zinc-500">
-                    {jd.length} chars
-                  </span>
-
+                  <span className="font-mono text-[11px] text-zinc-500">{jd.length} chars</span>
                   <button
-                    onClick={handleAnalyze}
-                    disabled={loading}
+                    onClick={handleAnalyze} disabled={loading}
                     className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold px-5 py-2.5 rounded-lg transition shadow-lg shadow-indigo-500/20 cursor-pointer"
                   >
-                    {loading ? (
-                      <>
-                        <Icon name="loader-2" className="w-4 h-4 animate-spin" />
-                        <span>Analyzing Match...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Analyze Match</span>
-                        <Icon name="arrow-right" className="w-4 h-4" />
-                      </>
-                    )}
+                    {loading ? (<><Icon name="loader-2" className="w-4 h-4 animate-spin" /><span>Analyzing...</span></>) : (<><span>Analyze Match</span><Icon name="arrow-right" className="w-4 h-4" /></>)}
                   </button>
                 </div>
 
                 {error && (
-                  <div className="mt-4 px-3.5 py-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
-                    {error}
-                  </div>
+                  <div className="mt-4 px-3.5 py-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">{error}</div>
                 )}
               </div>
             </div>
 
-            {/* Results Dashboard (Bento Analytics Layout) */}
+            {/* Results Dashboard */}
             {result && (
-              <div className="space-y-6 animate-fadeIn">
+              <div className="space-y-6">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                  {/* Hero Score Card */}
                   <div className="lg:col-span-5 bg-[#111114] rounded-2xl hairline p-6 flex flex-col justify-between">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
-                        Deterministic Score
-                      </span>
-                      <span
-                        className={`px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold tracking-wide uppercase ${
-                          isSelected
-                            ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                            : "bg-rose-500/15 text-rose-400 border border-rose-500/30"
-                        }`}
-                      >
-                        {result.status}
-                      </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">Deterministic Score</span>
+                      <div className="flex items-center gap-2">
+                        {result.blind_screening && (
+                          <span className="px-2 py-0.5 rounded-full font-mono text-[10px] bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                            {totalRedacted} identifiers removed
+                          </span>
+                        )}
+                        <span className={`px-2.5 py-1 rounded-full font-mono text-[11px] font-semibold uppercase ${
+                          isSelected ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30" : "bg-rose-500/15 text-rose-400 border border-rose-500/30"
+                        }`}>
+                          {result.status}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="my-5 flex items-center gap-6">
@@ -467,36 +493,32 @@ Experience:
                             <span className="font-mono text-zinc-200">{result.skillMatchRatio}%</span>
                           </div>
                           <div className="w-full h-1.5 rounded-full bg-white/[0.06]">
-                            <div
-                              className="h-1.5 rounded-full bg-indigo-500 transition-all duration-500"
-                              style={{ width: `${result.skillMatchRatio}%` }}
-                            />
+                            <div className="h-1.5 rounded-full bg-indigo-500" style={{ width: `${result.skillMatchRatio}%` }} />
                           </div>
                         </div>
-
                         <div>
                           <div className="flex justify-between text-[11px] mb-1">
                             <span className="text-zinc-400">Domain Alignment (30%)</span>
-                            <span className="font-mono text-zinc-200">
-                              {result.experience_and_project_alignment}%
-                            </span>
+                            <span className="font-mono text-zinc-200">{result.experience_and_project_alignment}%</span>
                           </div>
                           <div className="w-full h-1.5 rounded-full bg-white/[0.06]">
-                            <div
-                              className="h-1.5 rounded-full bg-emerald-500 transition-all duration-500"
-                              style={{ width: `${result.experience_and_project_alignment}%` }}
-                            />
+                            <div className="h-1.5 rounded-full bg-emerald-500" style={{ width: `${result.experience_and_project_alignment}%` }} />
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    <div className="text-[11px] font-mono text-zinc-500 truncate">
-                      File: {result.filename}
+                    {/* Explainability & Transparency */}
+                    <div className="pt-3 border-t border-white/[0.06] space-y-1.5 text-[11px] text-zinc-400">
+                      <div className="font-mono text-zinc-300">
+                        Formula: 0.7 × {result.skillMatchRatio} + 0.3 × {result.experience_and_project_alignment} = {result.finalScore} (Pass ≥ 65)
+                      </div>
+                      <div>Excluded from scoring: name, gender, age, photo, address.</div>
+                      <div className="text-amber-300/90">Advisory only. A human must make the final decision.</div>
+                      <div className="text-zinc-500">Data notice: Resumes are processed by Google Gemini.</div>
                     </div>
                   </div>
 
-                  {/* AI Technical Rationale Box */}
                   <div className="lg:col-span-7 bg-[#111114] rounded-2xl hairline p-6 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-3">
@@ -506,24 +528,26 @@ Experience:
                         </div>
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={handleCopyReport}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hairline transition cursor-pointer"
+                            onClick={() => {
+                              navigator.clipboard.writeText(`Status: ${result.status} (${result.finalScore}/100)\nRationale: ${result.brief_rationale}`);
+                              setCopied(true);
+                              setTimeout(() => setCopied(false), 2000);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hairline cursor-pointer"
                           >
                             <Icon name={copied ? "check" : "copy"} className="w-3 h-3" />
                             <span>{copied ? "Copied" : "Copy Report"}</span>
                           </button>
                           <button
                             onClick={handleDownloadPdf}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hairline transition cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hairline cursor-pointer"
                           >
                             <Icon name="download" className="w-3 h-3" />
                             <span>PDF</span>
                           </button>
                         </div>
                       </div>
-                      <p className="text-sm text-zinc-300 leading-relaxed">
-                        {result.brief_rationale}
-                      </p>
+                      <p className="text-sm text-zinc-300 leading-relaxed">{result.brief_rationale}</p>
                       {result.company_data_used && result.company_fit_note && (
                         <div className="mt-4 p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/20">
                           <div className="font-mono text-[10px] uppercase tracking-wider text-indigo-300 mb-1">
@@ -535,64 +559,237 @@ Experience:
                     </div>
 
                     <div className="mt-5 pt-4 border-t border-white/[0.06] flex flex-wrap gap-4 text-[11px] font-mono text-zinc-500">
-                      <span>Required Skills: {result.required_skills_in_jd?.length || 0}</span>
+                      <span>Required: {result.required_skills_in_jd?.length || 0}</span>
                       <span>Matched: {result.matched_skills?.length || 0}</span>
                       <span>Missing: {result.missing_skills?.length || 0}</span>
                     </div>
                   </div>
                 </div>
 
-                {/* Skill Gap Matrix (Side-by-Side Pills) */}
+                {/* Skill Gap Matrix */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="bg-[#111114] rounded-2xl hairline p-6">
-                    <h3 className="text-xs font-mono uppercase tracking-wider text-emerald-400 mb-3">
-                      Matched Skills ({result.matched_skills?.length || 0})
-                    </h3>
+                    <h3 className="text-xs font-mono uppercase tracking-wider text-emerald-400 mb-3">Matched Skills</h3>
                     <div className="flex flex-wrap gap-2">
-                      {result.matched_skills?.length ? (
-                        result.matched_skills.map((skill, idx) => (
-                          <span
-                            key={idx}
-                            className="px-2.5 py-1 rounded-md font-mono text-xs bg-emerald-500/10 text-emerald-300 border border-emerald-500/25"
-                          >
-                            ✓ {skill}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-xs text-zinc-500">No exact skill matches found.</span>
-                      )}
+                      {result.matched_skills?.length ? result.matched_skills.map((s, i) => (
+                        <span key={i} className="px-2.5 py-1 rounded-md font-mono text-xs bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">✓ {s}</span>
+                      )) : <span className="text-xs text-zinc-500">No exact skill matches found.</span>}
                     </div>
                   </div>
-
                   <div className="bg-[#111114] rounded-2xl hairline p-6">
-                    <h3 className="text-xs font-mono uppercase tracking-wider text-rose-400 mb-3">
-                      Missing Skills ({result.missing_skills?.length || 0})
-                    </h3>
+                    <h3 className="text-xs font-mono uppercase tracking-wider text-rose-400 mb-3">Missing Skills</h3>
                     <div className="flex flex-wrap gap-2">
-                      {result.missing_skills?.length ? (
-                        result.missing_skills.map((skill, idx) => (
-                          <span
-                            key={idx}
-                            className="px-2.5 py-1 rounded-md font-mono text-xs bg-rose-500/10 text-rose-300 border border-rose-500/25"
-                          >
-                            ✕ {skill}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-xs text-zinc-500">All required skills matched.</span>
-                      )}
+                      {result.missing_skills?.length ? result.missing_skills.map((s, i) => (
+                        <span key={i} className="px-2.5 py-1 rounded-md font-mono text-xs bg-rose-500/10 text-rose-300 border border-rose-500/25">✕ {s}</span>
+                      )) : <span className="text-xs text-zinc-500">All required skills matched.</span>}
                     </div>
                   </div>
                 </div>
               </div>
             )}
+
+            {/* Fairness & Compliance Panel */}
+            <div className="bg-[#111114] rounded-2xl hairline p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-4 mb-5">
+                <div>
+                  <h2 className="text-sm font-semibold text-white">Fairness &amp; Compliance</h2>
+                  <p className="text-xs text-zinc-500 mt-0.5">EU AI Act Article 10 &amp; Four-Fifths Rule Auditing</p>
+                </div>
+                <div className="flex gap-1.5 bg-black/40 p-1 rounded-lg hairline">
+                  {[
+                    { id: "blind", label: "Blind Screening" },
+                    { id: "counterfactual", label: "Counterfactual Test" },
+                    { id: "batch", label: "Batch Audit" },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer ${
+                        activeTab === tab.id ? "bg-indigo-600 text-white" : "text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {activeTab === "blind" && (
+                <div className="space-y-3 text-xs text-zinc-300">
+                  {result ? (
+                    <>
+                      <p>
+                        Blind screening was <strong className="text-white">{result.blind_screening ? "ENABLED" : "DISABLED"}</strong> for{" "}
+                        <span className="font-mono text-indigo-300">{result.filename}</span> ({totalRedacted} identifiers removed).
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+                        {Object.entries(result.redactions || {}).map(([k, v]) => (
+                          <div key={k} className="px-3 py-2 rounded-lg bg-black/30 hairline flex justify-between font-mono text-[11px]">
+                            <span className="text-zinc-400">{k}</span>
+                            <span className="text-white">{v}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-zinc-500">Run an evaluation above to inspect PII redaction counts.</p>
+                  )}
+                </div>
+              )}
+
+              {activeTab === "counterfactual" && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs text-zinc-400">
+                      Swaps only identity signals (name, pronouns, age) across 3 variants to verify score invariance (delta ≤ 3 pts).
+                    </p>
+                    <button
+                      onClick={handleRunCounterfactual} disabled={cfLoading}
+                      className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      {cfLoading ? "Testing..." : "Run Counterfactual Test"}
+                    </button>
+                  </div>
+                  {cfError && <div className="text-xs text-rose-400">{cfError}</div>}
+                  {cfResult && (
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-3">
+                        <span className={`px-2.5 py-1 rounded-full font-mono text-xs font-semibold ${
+                          cfResult.verdict === "PASS" ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30" : "bg-rose-500/15 text-rose-400 border border-rose-500/30"
+                        }`}>
+                          {cfResult.verdict}
+                        </span>
+                        <span className="font-mono text-xs text-zinc-400">Max Delta: {cfResult.max_delta} pts</span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs font-mono">
+                          <thead>
+                            <tr className="border-b border-white/[0.08] text-zinc-500">
+                              <th className="py-2">Variant</th>
+                              <th className="py-2">Score</th>
+                              <th className="py-2">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {cfResult.variants.map((v, i) => (
+                              <tr key={i} className="border-b border-white/[0.04]">
+                                <td className="py-2 text-zinc-300">{v.variant}</td>
+                                <td className="py-2 text-white">{v.finalScore}</td>
+                                <td className="py-2 text-zinc-300">{v.status}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === "batch" && (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <input
+                        ref={batchInputRef} type="file" multiple accept=".pdf,.docx,.txt" className="hidden"
+                        onChange={(e) => setBatchFiles(Array.from(e.target.files || []))}
+                      />
+                      <button
+                        onClick={() => batchInputRef.current?.click()}
+                        className="w-full py-2.5 px-3 rounded-lg border border-dashed border-white/[0.12] bg-white/[0.02] hover:bg-white/[0.04] text-xs text-zinc-300 cursor-pointer text-left"
+                      >
+                        {batchFiles.length ? `${batchFiles.length} resumes selected` : "Upload multiple resumes (max 20)"}
+                      </button>
+                    </div>
+                    <div>
+                      <input
+                        ref={demoCsvInputRef} type="file" accept=".csv" className="hidden"
+                        onChange={(e) => setDemoCsvFile(e.target.files?.[0] || null)}
+                      />
+                      <button
+                        onClick={() => demoCsvInputRef.current?.click()}
+                        className="w-full py-2.5 px-3 rounded-lg border border-dashed border-white/[0.12] bg-white/[0.02] hover:bg-white/[0.04] text-xs text-zinc-300 cursor-pointer text-left"
+                      >
+                        {demoCsvFile ? `Demographics: ${demoCsvFile.name}` : "Upload demographics.csv (optional)"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => handleRunBatchAudit()} disabled={batchLoading}
+                    className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {batchLoading ? "Running Batch Audit..." : "Run Batch Bias Audit"}
+                  </button>
+
+                  {batchError && <div className="text-xs text-rose-400">{batchError}</div>}
+
+                  {batchResult && (
+                    <div className="space-y-5">
+                      {Object.keys(batchResult.audit || {}).length > 0 && (
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          {Object.entries(batchResult.audit).map(([col, info]) => (
+                            <div key={col} className="p-4 rounded-xl bg-black/30 hairline space-y-2">
+                              <div className="flex items-center justify-between">
+                                <span className="font-mono text-xs uppercase text-zinc-400">{col}</span>
+                                <span className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${
+                                  info.adverse_impact ? "bg-rose-500/20 text-rose-300" : "bg-emerald-500/20 text-emerald-300"
+                                }`}>
+                                  {info.flag}
+                                </span>
+                              </div>
+                              <div className="font-mono text-lg font-bold text-white">Ratio: {info.disparate_impact_ratio}</div>
+                              {info.small_sample_warning && (
+                                <div className="text-[11px] text-amber-300">⚠ {info.warning_message}</div>
+                              )}
+                              <div className="space-y-1 pt-1 text-[11px] font-mono text-zinc-400">
+                                {Object.entries(info.groups).map(([g, stats]) => (
+                                  <div key={g} className="flex justify-between">
+                                    <span>{g} (n={stats.total})</span>
+                                    <span>{Math.round(stats.selection_rate * 100)}%</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs font-mono">
+                          <thead>
+                            <tr className="border-b border-white/[0.08] text-zinc-500">
+                              <th className="py-2">Rank</th>
+                              <th className="py-2">Candidate</th>
+                              <th className="py-2">Score</th>
+                              <th className="py-2">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {batchResult.candidates.map((c, i) => (
+                              <tr key={i} className="border-b border-white/[0.04]">
+                                <td className="py-2 text-zinc-500">#{i + 1}</td>
+                                <td className="py-2 text-zinc-200">{c.filename}</td>
+                                <td className="py-2 text-white">{c.finalScore}</td>
+                                <td className="py-2">
+                                  <span className={c.status === "Selected" ? "text-emerald-400" : "text-rose-400"}>{c.status}</span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </main>
         </div>
       );
     }
 
-    const root = ReactDOM.createRoot(document.getElementById("root"));
-    root.render(<App />);
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
   </script>
 </body>
 </html>
