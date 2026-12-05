@@ -1,9 +1,8 @@
 flask
 flask-cors
-pandas
-scikit-learn
-numpy
-reportlab
 google-genai
 python-dotenv
+reportlab
+pypdf
+python-docx
 gunicorn
